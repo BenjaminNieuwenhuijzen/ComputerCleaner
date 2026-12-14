@@ -1,0 +1,80 @@
+name: Build
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+        env:
+          CC_TEST_EMPTY_BIN: "1"
+
+      - name: Build
+        run: go build -trimpath -ldflags "-H windowsgui -s -w" -o dist/ComputerCleaner.exe .
+
+      - name: Smoke test - API
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/ComputerCleaner.exe -ArgumentList '--headless', '--addr', '127.0.0.1:47811' -PassThru
+          try {
+            $page = $null
+            foreach ($i in 1..20) {
+              try { $page = Invoke-WebRequest http://127.0.0.1:47811/ -UseBasicParsing; break } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (-not $page) { throw 'the app did not start' }
+            if ($page.Content -notmatch 'name="cc-token" content="([0-9a-f]+)"') { throw 'no token in the page' }
+            $headers = @{ 'X-Token' = $Matches[1] }
+            $info = Invoke-RestMethod http://127.0.0.1:47811/api/info -Headers $headers
+            $info | ConvertTo-Json -Depth 4
+            if ($info.drives.Count -lt 1 -or -not $info.home) { throw 'no drives or home folder reported' }
+            $cats = (Invoke-RestMethod http://127.0.0.1:47811/api/junk -Headers $headers).categories
+            if ($cats.Count -lt 6) { throw "only $($cats.Count) categories" }
+            foreach ($c in $cats) {
+              $u = Invoke-RestMethod http://127.0.0.1:47811/api/junk/scan -Method Post -Headers $headers -ContentType 'application/json' -Body (@{ id = $c.id } | ConvertTo-Json)
+              "{0,-12} {1,14:N0} bytes in {2:N0} files" -f $c.id, $u.bytes, $u.files
+            }
+          } finally {
+            Stop-Process -Id $p.Id -Force
+          }
+
+      - name: Smoke test - window
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/ComputerCleaner.exe -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(60)
+            do {
+              Start-Sleep 1
+              $p.Refresh()
+              if ($p.HasExited) { throw "the app exited with code $($p.ExitCode)" }
+            } until ($p.MainWindowTitle -eq 'ComputerCleaner' -or (Get-Date) -gt $deadline)
+            if ($p.MainWindowTitle -ne 'ComputerCleaner') { throw 'the app window did not appear' }
+            if (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) { throw 'WebView2 is not running' }
+            'Window is open and WebView2 is running.'
+          } finally {
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ComputerCleaner
+          path: dist/ComputerCleaner.exe
+          if-no-files-found: error
