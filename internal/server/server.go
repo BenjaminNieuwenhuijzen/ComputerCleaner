@@ -207,7 +207,13 @@ func (s *Server) handleInfo(w http.ResponseWriter, _ *http.Request) {
 	if folders == nil {
 		folders = []platform.Folder{}
 	}
+	s.mu.Lock()
+	pages := s.clients
+	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{
+		// pages is the number of open UI pages; the build's smoke test uses
+		// it to see that the app window really loaded the interface.
+		"pages":   pages,
 		"version": s.version,
 		"windows": runtime.GOOS == "windows",
 		"admin":   platform.IsAdmin(),

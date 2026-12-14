@@ -3,8 +3,14 @@
 package main
 
 import (
+	"log"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"sync"
+	"unsafe"
 
 	webview2 "github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
@@ -42,6 +48,51 @@ func systemDPI() uint {
 	return uint(dpi)
 }
 
+const windowTitle = "ComputerCleaner"
+
+// fitToScreen keeps the window inside small displays.
+func fitToScreen(width, height, scale uint) (uint, uint) {
+	metrics := user32.NewProc("GetSystemMetrics")
+	const smCxScreen, smCyScreen = 0, 1
+	sw, _, _ := metrics.Call(smCxScreen)
+	sh, _, _ := metrics.Call(smCyScreen)
+	if maxW := uint(sw) - 40*scale/96; sw > 400 && width > maxW {
+		width = maxW
+	}
+	if maxH := uint(sh) - 80*scale/96; sh > 400 && height > maxH {
+		height = maxH
+	}
+	return width, height
+}
+
+// closeLeftoverWindow removes the empty window the WebView2 library leaves
+// behind when it fails to start the browser part.
+func closeLeftoverWindow() {
+	class, _ := windows.UTF16PtrFromString("webview")
+	title, _ := windows.UTF16PtrFromString(windowTitle)
+	hwnd, _, _ := user32.NewProc("FindWindowW").Call(uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)))
+	if hwnd != 0 {
+		_, _, _ = user32.NewProc("DestroyWindow").Call(hwnd)
+	}
+}
+
+// browserFallback watches the library's log output. When WebView2 fails
+// after the window was created, the library logs the failure and exits the
+// process; start a copy of the app that uses the browser instead, so the
+// user is not left with an app that silently disappears.
+type browserFallback struct{ once sync.Once }
+
+func (f *browserFallback) Write(p []byte) (int, error) {
+	if msg := string(p); strings.Contains(msg, "Creating environment failed") || strings.Contains(msg, "Creating controller failed") {
+		f.once.Do(func() {
+			if exe, err := os.Executable(); err == nil {
+				_ = exec.Command(exe, "--browser").Start()
+			}
+		})
+	}
+	return len(p), nil
+}
+
 // runWindow shows the UI in the app's own window and blocks until it is
 // closed. It returns false when no window could be created, which happens
 // when the WebView2 runtime is not installed.
@@ -60,19 +111,21 @@ func runWindow(url string) (shown bool) {
 		profile = "WebView2-admin"
 	}
 	scale := systemDPI()
-	width, height := 1180*scale/96, 780*scale/96
+	width, height := fitToScreen(1180*scale/96, 780*scale/96, scale)
+	log.SetOutput(&browserFallback{})
 
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
 		DataPath:  filepath.Join(platform.DataDir(), profile),
 		WindowOptions: webview2.WindowOptions{
-			Title:  "ComputerCleaner",
+			Title:  windowTitle,
 			Width:  width,
 			Height: height,
 			Center: true,
 		},
 	})
 	if w == nil {
+		closeLeftoverWindow()
 		return false
 	}
 	defer w.Destroy()

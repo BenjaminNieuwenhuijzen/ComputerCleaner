@@ -58,20 +58,53 @@ jobs:
       - name: Smoke test - window
         shell: pwsh
         run: |
-          $p = Start-Process dist/ComputerCleaner.exe -PassThru
+          $base = 'http://127.0.0.1:47812'
+          $p = Start-Process dist/ComputerCleaner.exe -ArgumentList '--addr', '127.0.0.1:47812' -PassThru
           try {
-            $deadline = (Get-Date).AddSeconds(60)
-            do {
+            # The interface counts as loaded once the page inside the app
+            # window has connected back to the app.
+            $pages = 0
+            foreach ($i in 1..60) {
               Start-Sleep 1
               $p.Refresh()
               if ($p.HasExited) { throw "the app exited with code $($p.ExitCode)" }
-            } until ($p.MainWindowTitle -eq 'ComputerCleaner' -or (Get-Date) -gt $deadline)
+              try {
+                $page = Invoke-WebRequest "$base/" -UseBasicParsing
+                if ($page.Content -match 'name="cc-token" content="([0-9a-f]+)"') {
+                  $pages = (Invoke-RestMethod "$base/api/info" -Headers @{ 'X-Token' = $Matches[1] }).pages
+                }
+              } catch { }
+              if ($pages -ge 1) { break }
+            }
+            "Window title: '$($p.MainWindowTitle)', pages connected: $pages"
+            Get-Process | Where-Object { $_.ProcessName -match 'webview|msedge|chrome|firefox' } | Format-Table Id, ProcessName, MainWindowTitle
+
+            Start-Sleep 3
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $screen = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($screen.Left, $screen.Top, 0, 0, $bmp.Size)
+            $bmp.Save("$PWD/dist/window.png")
+
             if ($p.MainWindowTitle -ne 'ComputerCleaner') { throw 'the app window did not appear' }
-            if (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) { throw 'WebView2 is not running' }
-            'Window is open and WebView2 is running.'
+            if ($pages -lt 1) { throw 'the interface did not load in the app window' }
+            if (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) { throw 'the interface loaded, but not in WebView2' }
+
+            # Closing the window must end the app.
+            [void]$p.CloseMainWindow()
+            if (-not $p.WaitForExit(15000)) { throw 'the app kept running after its window was closed' }
+            "Closed cleanly with exit code $($p.ExitCode)."
           } finally {
             if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
           }
+
+      - name: Upload screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-screenshot
+          path: dist/window.png
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:
