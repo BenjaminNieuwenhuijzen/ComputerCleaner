@@ -40,7 +40,8 @@ exemplaar.
 
 ## Gebruiken
 
-1. Download `ComputerCleaner.exe`.
+1. Download `ComputerCleaner.exe`: op GitHub onder *Actions* → de laatste
+   geslaagde *Build* → *Artifacts*. Of bouw hem zelf, zie hieronder.
 2. Dubbelklik om te starten. Windows kan een SmartScreen-waarschuwing tonen
    omdat de app niet digitaal is ondertekend: kies *Meer informatie* →
    *Toch uitvoeren*.

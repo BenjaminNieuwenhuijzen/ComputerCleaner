@@ -59,7 +59,8 @@ func fitToScreen(width, height, scale uint) (uint, uint) {
 	if maxW := uint(sw) - 40*scale/96; sw > 400 && width > maxW {
 		width = maxW
 	}
-	if maxH := uint(sh) - 80*scale/96; sh > 400 && height > maxH {
+	// Leave room for the taskbar, as the window is centred on the screen.
+	if maxH := uint(sh) - 130*scale/96; sh > 400 && height > maxH {
 		height = maxH
 	}
 	return width, height
