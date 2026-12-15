@@ -31,6 +31,8 @@ BrandingText "${APP} ${VERSION}"
 
 !define MUI_ICON "${ROOT}\assets\icon.ico"
 !define MUI_UNICON "${ROOT}\assets\icon.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${ROOT}\assets\installer-side.bmp"
+!define MUI_WELCOMEPAGE_TEXT "Hiermee installeer je ${APP} ${VERSION} voor je eigen gebruikersaccount. Daar zijn geen administratorrechten voor nodig.$\r$\n$\r$\nKlik op Volgende om verder te gaan."
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_NODESC
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP}.exe"

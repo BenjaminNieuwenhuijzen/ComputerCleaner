@@ -99,7 +99,7 @@ Op Windows verplaatsen ze één testbestand naar de Prullenbak.
 | Map | Inhoud |
 | --- | --- |
 | `main.go`, `window_*.go` | Opstarten en het app-venster |
-| `assets` | Het app-icoon |
+| `assets` | Het app-icoon en de afbeelding van de installatiewizard |
 | `installer` | Het script voor het installatieprogramma |
 | `internal/junk` | De onderdelen van *Snel opruimen* |
 | `internal/scan` | Zoeken naar grote en dubbele bestanden |
