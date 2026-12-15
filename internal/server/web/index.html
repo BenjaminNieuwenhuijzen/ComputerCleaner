@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="cc-token" content="__TOKEN__">
+<title>ComputerCleaner</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="icon.svg" alt="" width="34" height="34">
+      <span>ComputerCleaner</span>
+    </div>
+
+    <nav class="nav" aria-label="Onderdelen">
+      <button type="button" class="nav-item" data-view="junk" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3zM18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z"/></svg>
+        Snel opruimen
+      </button>
+      <button type="button" class="nav-item" data-view="large">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        Grote bestanden
+      </button>
+      <button type="button" class="nav-item" data-view="dupes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+        Dubbele bestanden
+      </button>
+    </nav>
+
+    <div class="sidebar-section">
+      <h2>Schijven</h2>
+      <div id="drives" class="drives"></div>
+    </div>
+
+    <div class="sidebar-foot">
+      <div id="account" class="account"></div>
+      <button type="button" id="elevate" class="btn btn-small" hidden>Opnieuw starten als administrator</button>
+      <p id="elevate-hint" class="hint" hidden>Nodig om de mappen van Windows zelf op te ruimen.</p>
+    </div>
+  </aside>
+
+  <main>
+    <!-- Snel opruimen -->
+    <section class="view" id="view-junk">
+      <header class="view-head">
+        <div>
+          <h1>Snel opruimen</h1>
+          <p>Bestanden die je veilig kunt weggooien. Je documenten, foto's en instellingen blijven onaangeroerd.</p>
+        </div>
+        <button type="button" class="btn" id="junk-rescan">Opnieuw scannen</button>
+      </header>
+      <div class="view-body">
+        <div id="junk-banner" class="banner" hidden></div>
+        <ul id="junk-list" class="cards"></ul>
+      </div>
+      <footer class="action-bar">
+        <div class="summary" id="junk-summary"></div>
+        <button type="button" class="btn btn-primary" id="junk-clean" disabled>Opruimen</button>
+      </footer>
+    </section>
+
+    <!-- Grote bestanden -->
+    <section class="view" id="view-large" hidden>
+      <header class="view-head">
+        <div>
+          <h1>Grote bestanden</h1>
+          <p>Zoek de bestanden die de meeste ruimte innemen en bepaal zelf wat weg mag.</p>
+        </div>
+      </header>
+      <div class="toolbar">
+        <div class="field field-grow">
+          <span class="label">Map</span>
+          <button type="button" class="folder-btn" id="large-folder"></button>
+        </div>
+        <label class="field">
+          <span class="label">Groter dan</span>
+          <select id="large-min">
+            <option value="10485760">10 MB</option>
+            <option value="52428800">50 MB</option>
+            <option value="104857600" selected>100 MB</option>
+            <option value="524288000">500 MB</option>
+            <option value="1073741824">1 GB</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="label">Niet gewijzigd sinds</span>
+          <select id="large-age">
+            <option value="0" selected>Maakt niet uit</option>
+            <option value="30">1 maand</option>
+            <option value="182">6 maanden</option>
+            <option value="365">1 jaar</option>
+            <option value="730">2 jaar</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn-primary" id="large-scan">Scannen</button>
+      </div>
+      <div class="toolbar toolbar-sub">
+        <div class="chips" id="large-chips"></div>
+        <label class="check"><input type="checkbox" id="large-hidden"> Ook verborgen mappen en app-gegevens</label>
+      </div>
+      <div class="view-body" id="large-body"></div>
+      <footer class="action-bar">
+        <div class="summary" id="large-summary"></div>
+        <button type="button" class="btn btn-danger" id="large-trash" disabled>Naar Prullenbak</button>
+      </footer>
+    </section>
+
+    <!-- Dubbele bestanden -->
+    <section class="view" id="view-dupes" hidden>
+      <header class="view-head">
+        <div>
+          <h1>Dubbele bestanden</h1>
+          <p>Vind bestanden met exact dezelfde inhoud, ook als ze anders heten.</p>
+        </div>
+      </header>
+      <div class="toolbar">
+        <div class="field field-grow">
+          <span class="label">Map</span>
+          <button type="button" class="folder-btn" id="dupes-folder"></button>
+        </div>
+        <label class="field">
+          <span class="label">Groter dan</span>
+          <select id="dupes-min">
+            <option value="102400">100 kB</option>
+            <option value="1048576" selected>1 MB</option>
+            <option value="10485760">10 MB</option>
+            <option value="104857600">100 MB</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn-primary" id="dupes-scan">Scannen</button>
+      </div>
+      <div class="toolbar toolbar-sub">
+        <div class="chips" id="dupes-chips"></div>
+        <label class="check"><input type="checkbox" id="dupes-hidden"> Ook verborgen mappen en app-gegevens</label>
+      </div>
+      <div class="view-body" id="dupes-body"></div>
+      <footer class="action-bar">
+        <div class="summary" id="dupes-summary"></div>
+        <button type="button" class="btn btn-danger" id="dupes-trash" disabled>Naar Prullenbak</button>
+      </footer>
+    </section>
+  </main>
+</div>
+
+<dialog id="confirm" class="dialog">
+  <form method="dialog">
+    <h2 id="confirm-title"></h2>
+    <div id="confirm-text" class="dialog-text"></div>
+    <div class="dialog-actions">
+      <button type="submit" class="btn" value="cancel">Annuleren</button>
+      <button type="submit" class="btn btn-primary" id="confirm-ok" value="ok"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="browse" class="dialog dialog-wide">
+  <h2>Map kiezen</h2>
+  <div class="browse-path" id="browse-path"></div>
+  <ul class="browse-list" id="browse-list"></ul>
+  <div class="dialog-actions">
+    <button type="button" class="btn" id="browse-cancel">Annuleren</button>
+    <button type="button" class="btn btn-primary" id="browse-ok">Deze map kiezen</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
