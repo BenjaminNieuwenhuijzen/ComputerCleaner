@@ -1,7 +1,7 @@
 # ComputerCleaner
 
-Een kleine Windows-app om je computer op te ruimen. Eén los `.exe`-bestand,
-geen installatie nodig.
+Een kleine Windows-app om je computer op te ruimen. Met een gewoon
+installatieprogramma, of als los `.exe`-bestand zonder installatie.
 
 ## Wat het doet
 
@@ -38,15 +38,28 @@ exemplaar.
 - De app stuurt niets naar internet. De interface draait in een eigen venster
   en praat alleen met de app zelf op je eigen computer.
 
-## Gebruiken
+## Installeren
 
-1. Download `ComputerCleaner.exe`: op GitHub onder *Actions* → de laatste
-   geslaagde *Build* → *Artifacts*. Of bouw hem zelf, zie hieronder.
-2. Dubbelklik om te starten. Windows kan een SmartScreen-waarschuwing tonen
-   omdat de app niet digitaal is ondertekend: kies *Meer informatie* →
-   *Toch uitvoeren*.
-3. Voor de mappen van Windows zelf klik je linksonder op *Opnieuw starten als
-   administrator*.
+1. Download `ComputerCleaner-Setup.exe`: op GitHub onder *Actions* → de laatste
+   geslaagde *Build* → *Artifacts* → *ComputerCleaner-Setup*.
+2. Dubbelklik op het bestand en volg de stappen. Windows kan een
+   SmartScreen-waarschuwing tonen omdat de app niet digitaal is ondertekend:
+   kies *Meer informatie* → *Toch uitvoeren*.
+3. Start de app via het Startmenu of de snelkoppeling op je bureaublad.
+
+De app wordt alleen voor jouw gebruikersaccount geïnstalleerd, in
+`%LOCALAPPDATA%\Programs\ComputerCleaner`. Daardoor zijn er geen
+administratorrechten nodig om te installeren, bij te werken of te verwijderen.
+Een nieuwere versie installeer je er gewoon overheen.
+
+Verwijderen doe je via *Instellingen* → *Apps* → *Geïnstalleerde apps* →
+*ComputerCleaner*.
+
+Liever niets installeren? Het artifact *ComputerCleaner-portable* bevat
+dezelfde app als los `ComputerCleaner.exe`.
+
+Voor de mappen van Windows zelf klik je in de app linksonder op *Opnieuw
+starten als administrator*.
 
 Vereist Windows 10 of 11 (64-bit). Het venster gebruikt WebView2, dat
 standaard bij Windows wordt geleverd. Ontbreekt het, dan opent de app in je
@@ -62,6 +75,16 @@ go build -trimpath -ldflags "-H windowsgui -s -w" -o dist/ComputerCleaner.exe .
 
 Vanaf Linux of macOS zet je er `GOOS=windows GOARCH=amd64` voor.
 
+Het installatieprogramma maak je daarna met [NSIS](https://nsis.sourceforge.io/)
+(vul het versienummer uit `main.go` in). Het resultaat is
+`dist/ComputerCleaner-Setup.exe`.
+
+```bash
+makensis -DVERSION=1.1.0 installer/ComputerCleaner.nsi
+```
+
+Op Windows schrijf je `/DVERSION=1.1.0`.
+
 Tests draaien:
 
 ```bash
@@ -76,6 +99,8 @@ Op Windows verplaatsen ze één testbestand naar de Prullenbak.
 | Map | Inhoud |
 | --- | --- |
 | `main.go`, `window_*.go` | Opstarten en het app-venster |
+| `assets` | Het app-icoon |
+| `installer` | Het script voor het installatieprogramma |
 | `internal/junk` | De onderdelen van *Snel opruimen* |
 | `internal/scan` | Zoeken naar grote en dubbele bestanden |
 | `internal/platform` | Alles wat Windows-specifiek is: mappen, schijven, Prullenbak |

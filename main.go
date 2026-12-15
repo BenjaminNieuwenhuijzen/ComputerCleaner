@@ -17,7 +17,7 @@ import (
 	"github.com/BenjaminNieuwenhuijzen/ComputerCleaner/internal/server"
 )
 
-const version = "1.0.0"
+const version = "1.1.0"
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:0", "adres waarop de interface wordt aangeboden (alleen loopback)")

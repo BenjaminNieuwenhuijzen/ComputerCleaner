@@ -55,11 +55,45 @@ jobs:
             Stop-Process -Id $p.Id -Force
           }
 
-      - name: Smoke test - window
+      - name: Build installer
         shell: pwsh
         run: |
+          $version = (Select-String -Path main.go -Pattern 'const version = "([^"]+)"').Matches[0].Groups[1].Value
+          $nsis = 'C:\Program Files (x86)\NSIS\makensis.exe'
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress }
+          & $nsis /V2 "/DVERSION=$version" installer\ComputerCleaner.nsi
+          if ($LASTEXITCODE -ne 0) { throw 'makensis failed' }
+          Get-Item dist\ComputerCleaner-Setup.exe | Format-List Name, Length
+
+      - name: Installer test - install
+        shell: pwsh
+        run: |
+          . .github\workflows\helpers.ps1
+
+          # Open the wizard once, only to take a picture of it.
+          $wizard = Start-Process dist\ComputerCleaner-Setup.exe -PassThru
+          Start-Sleep 6
+          Save-Screenshot dist\installer.png
+          Stop-Process -Id $wizard.Id -Force
+
+          $setup = Start-Process dist\ComputerCleaner-Setup.exe -ArgumentList '/S' -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "setup exited with code $($setup.ExitCode)" }
+
+          foreach ($f in "$InstallDir\ComputerCleaner.exe", "$InstallDir\ComputerCleaner.ico", "$InstallDir\Uninstall.exe", $StartMenuLink, $DesktopLink) {
+            if (-not (Test-Path $f)) { throw "not installed: $f" }
+          }
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($StartMenuLink).TargetPath
+          if ($target -ne "$InstallDir\ComputerCleaner.exe") { throw "the Start menu shortcut points to '$target'" }
+          $entry = Get-ItemProperty $UninstallKey
+          $entry | Format-List DisplayName, DisplayVersion, InstallLocation, UninstallString, EstimatedSize
+          if ($entry.DisplayName -ne 'ComputerCleaner' -or -not $entry.UninstallString) { throw 'incomplete entry under Installed apps' }
+
+      - name: Installer test - run the installed app
+        shell: pwsh
+        run: |
+          . .github\workflows\helpers.ps1
           $base = 'http://127.0.0.1:47812'
-          $p = Start-Process dist/ComputerCleaner.exe -ArgumentList '--addr', '127.0.0.1:47812' -PassThru
+          $p = Start-Process "$InstallDir\ComputerCleaner.exe" -ArgumentList '--addr', '127.0.0.1:47812' -PassThru
           try {
             # The interface counts as loaded once the page inside the app
             # window has connected back to the app.
@@ -77,14 +111,8 @@ jobs:
               if ($pages -ge 1) { break }
             }
             "Window title: '$($p.MainWindowTitle)', pages connected: $pages"
-            Get-Process | Where-Object { $_.ProcessName -match 'webview|msedge|chrome|firefox' } | Format-Table Id, ProcessName, MainWindowTitle
-
             Start-Sleep 3
-            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-            $screen = [System.Windows.Forms.SystemInformation]::VirtualScreen
-            $bmp = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
-            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($screen.Left, $screen.Top, 0, 0, $bmp.Size)
-            $bmp.Save("$PWD/dist/window.png")
+            Save-Screenshot dist\window.png
 
             if ($p.MainWindowTitle -ne 'ComputerCleaner') { throw 'the app window did not appear' }
             if ($pages -lt 1) { throw 'the interface did not load in the app window' }
@@ -98,16 +126,43 @@ jobs:
             if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
           }
 
-      - name: Upload screenshot
+      - name: Installer test - uninstall
+        shell: pwsh
+        run: |
+          . .github\workflows\helpers.ps1
+          # Give WebView2 a moment to let go of the app's settings folder.
+          foreach ($i in 1..20) {
+            if (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) { break }
+            Start-Sleep 1
+          }
+          Start-Process "$InstallDir\Uninstall.exe" -ArgumentList '/S' -Wait
+          $left = @()
+          foreach ($i in 1..30) {
+            $left = @($InstallDir, $StartMenuLink, $DesktopLink, $UninstallKey, "$env:LOCALAPPDATA\ComputerCleaner") | Where-Object { Test-Path $_ }
+            if (-not $left) { break }
+            Start-Sleep 1
+          }
+          if ($left) { throw "left behind after uninstalling: $($left -join ', ')" }
+          'Everything was removed.'
+
+      - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: window-screenshot
-          path: dist/window.png
+          name: screenshots
+          path: |
+            dist/installer.png
+            dist/window.png
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ComputerCleaner
+          name: ComputerCleaner-Setup
+          path: dist/ComputerCleaner-Setup.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ComputerCleaner-portable
           path: dist/ComputerCleaner.exe
           if-no-files-found: error

@@ -94,6 +94,31 @@ func (f *browserFallback) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// setWindowIcon gives the window, and with it the taskbar button, the app
+// icon in the sizes Windows asks for.
+func setWindowIcon(hwnd uintptr) {
+	const (
+		smCxIcon, smCxSmIcon = 11, 49
+		wmSetIcon            = 0x0080
+		iconSmall, iconBig   = 0, 1
+		iconVersion          = 0x00030000
+	)
+	metrics := user32.NewProc("GetSystemMetrics")
+	create := user32.NewProc("CreateIconFromResourceEx")
+	send := user32.NewProc("SendMessageW")
+	for _, v := range []struct{ metric, kind uintptr }{{smCxSmIcon, iconSmall}, {smCxIcon, iconBig}} {
+		size, _, _ := metrics.Call(v.metric)
+		img := iconImage(iconFile, int(size))
+		if len(img) == 0 {
+			continue
+		}
+		icon, _, _ := create.Call(uintptr(unsafe.Pointer(&img[0])), uintptr(len(img)), 1, iconVersion, size, size, 0)
+		if icon != 0 {
+			_, _, _ = send.Call(hwnd, wmSetIcon, v.kind, icon)
+		}
+	}
+}
+
 // runWindow shows the UI in the app's own window and blocks until it is
 // closed. It returns false when no window could be created, which happens
 // when the WebView2 runtime is not installed.
@@ -130,6 +155,7 @@ func runWindow(url string) (shown bool) {
 		return false
 	}
 	defer w.Destroy()
+	setWindowIcon(uintptr(w.Window()))
 	w.SetSize(int(width), int(height), webview2.HintNone)
 	w.Navigate(url)
 	w.Run()
