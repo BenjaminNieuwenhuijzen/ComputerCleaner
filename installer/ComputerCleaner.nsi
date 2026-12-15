@@ -21,7 +21,7 @@ Unicode True
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}"
 
 Name "${APP}"
-OutFile "${ROOT}/dist/${APP}-Setup.exe"
+OutFile "${ROOT}\dist\${APP}-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP}"
 InstallDirRegKey HKCU "Software\${APP}" "InstallDir"
 RequestExecutionLevel user
@@ -29,8 +29,8 @@ ManifestDPIAware true
 SetCompressor /SOLID lzma
 BrandingText "${APP} ${VERSION}"
 
-!define MUI_ICON "${ROOT}/assets/icon.ico"
-!define MUI_UNICON "${ROOT}/assets/icon.ico"
+!define MUI_ICON "${ROOT}\assets\icon.ico"
+!define MUI_UNICON "${ROOT}\assets\icon.ico"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_NODESC
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP}.exe"
@@ -70,8 +70,8 @@ Section "${APP}" SecApp
   !insertmacro WaitUntilClosed
 
   SetOutPath "$INSTDIR"
-  File "/oname=${APP}.exe" "${ROOT}/dist/${APP}.exe"
-  File "/oname=${APP}.ico" "${ROOT}/assets/icon.ico"
+  File "/oname=${APP}.exe" "${ROOT}\dist\${APP}.exe"
+  File "/oname=${APP}.ico" "${ROOT}\assets\icon.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${APP}.exe" "" "$INSTDIR\${APP}.ico"
